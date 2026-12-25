@@ -178,7 +178,7 @@ func loadStringTest(s *Script, test parser.Test) (Test, error) {
 		return nil, fmt.Errorf("missing require 'variables'")
 	}
 
-	loaded := TestString{matcherTest: newMatcherTest()}
+	loaded := TestString{MatcherTest: newMatcherTest()}
 	var key []string
 	err := LoadSpec(s, loaded.addSpecTags(&Spec{
 		Pos: []SpecPosArg{

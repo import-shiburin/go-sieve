@@ -9,11 +9,11 @@ import (
 	"strconv"
 )
 
-// matcherTest contains code shared between tests
+// MatcherTest contains code shared between tests
 // such as 'header', 'address', 'envelope', 'string' -
 // all tests that compare some values from message
 // with pre-defined "key"
-type matcherTest struct {
+type MatcherTest struct {
 	Comparator Comparator
 	Match      Match
 	Relational Relational
@@ -25,14 +25,14 @@ type matcherTest struct {
 	matchCnt int
 }
 
-func newMatcherTest() matcherTest {
-	return matcherTest{
+func newMatcherTest() MatcherTest {
+	return MatcherTest{
 		Comparator: "",
 		Match:      MatchIs,
 	}
 }
 
-func (t *matcherTest) addSpecTags(s *Spec) *Spec {
+func (t *MatcherTest) addSpecTags(s *Spec) *Spec {
 	if s.Tags == nil {
 		s.Tags = make(map[string]SpecTag, 4)
 	}
@@ -63,6 +63,12 @@ func (t *matcherTest) addSpecTags(s *Spec) *Spec {
 			t.matchCnt++
 		},
 	}
+	s.Tags["regex"] = SpecTag{
+		MatchBool: func() {
+			t.Match = MatchRegex
+			t.matchCnt++
+		},
+	}
 	s.Tags["value"] = SpecTag{
 		NeedsValue:  true,
 		MinStrCount: 1,
@@ -88,7 +94,7 @@ func (t *matcherTest) addSpecTags(s *Spec) *Spec {
 	return s
 }
 
-func (t *matcherTest) setKey(s *Script, k []string) error {
+func (t *MatcherTest) setKey(s *Script, k []string) error {
 	t.Key = k
 
 	if t.matchCnt > 1 {
@@ -143,6 +149,27 @@ func (t *matcherTest) setKey(s *Script, k []string) error {
 		}
 	}
 
+	if t.Match == MatchRegex {
+		if !s.RequiresExtension("regex") {
+			return fmt.Errorf("missing require 'regex'")
+		}
+		if t.Comparator == ComparatorASCIINumeric {
+			return fmt.Errorf("comparator %v cannot be used with :regex", t.Comparator)
+		}
+		t.keyCompiled = make([]CompiledMatcher, len(t.Key))
+		for i := range t.Key {
+			if len(usedVars(s, t.Key[i])) > 0 {
+				continue
+			}
+
+			var err error
+			t.keyCompiled[i], err = compileRegex(t.Key[i], octet, caseFold)
+			if err != nil {
+				return fmt.Errorf("malformed regex (%v): %v", t.Key[i], err)
+			}
+		}
+	}
+
 	if t.Match == MatchCount && t.Comparator != ComparatorASCIINumeric {
 		return fmt.Errorf("non-numeric comparators cannot be used with :count")
 	}
@@ -150,11 +177,11 @@ func (t *matcherTest) setKey(s *Script, k []string) error {
 	return nil
 }
 
-func (t *matcherTest) isCount() bool {
+func (t *MatcherTest) isCount() bool {
 	return t.Match == MatchCount
 }
 
-func (t *matcherTest) countMatches(d *RuntimeData, value uint64) bool {
+func (t *MatcherTest) countMatches(d *RuntimeData, value uint64) bool {
 	if !t.isCount() {
 		panic("countMatches can be called only with MatchCount matcher")
 	}
@@ -173,7 +200,7 @@ func (t *matcherTest) countMatches(d *RuntimeData, value uint64) bool {
 	return false
 }
 
-func (t *matcherTest) tryMatchBodyPart(ctx context.Context, d *RuntimeData, part BodyPart, stripHTML bool) (bool, error) {
+func (t *MatcherTest) tryMatchBodyPart(ctx context.Context, d *RuntimeData, part BodyPart, stripHTML bool) (bool, error) {
 	for i, key := range t.Key {
 		partReader, err := part.Open(ctx)
 		if err != nil {
@@ -215,7 +242,7 @@ func (t *matcherTest) tryMatchBodyPart(ctx context.Context, d *RuntimeData, part
 	return false, nil
 }
 
-func (t *matcherTest) tryMatch(d *RuntimeData, source string) (bool, error) {
+func (t *MatcherTest) tryMatch(d *RuntimeData, source string) (bool, error) {
 	for i, key := range t.Key {
 		var (
 			ok      bool
@@ -232,7 +259,7 @@ func (t *matcherTest) tryMatch(d *RuntimeData, source string) (bool, error) {
 			return false, err
 		}
 		if ok {
-			if t.Match == MatchMatches {
+			if t.Match == MatchMatches || t.Match == MatchRegex {
 				d.MatchVariables = matches
 			}
 			return true, nil

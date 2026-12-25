@@ -16,6 +16,8 @@ const (
 	MatchMatches  Match = "matches"
 	MatchValue    Match = "value"
 	MatchCount    Match = "count"
+	// MatchRegex is the "regex" extension (draft-ietf-sieve-regex-01).
+	MatchRegex Match = "regex"
 )
 
 type Comparator string
@@ -107,6 +109,8 @@ func testString(comparator Comparator, match Match, rel Relational, value, key s
 			return value == key, nil, nil
 		case MatchMatches:
 			return matchOctet(key, value, false)
+		case MatchRegex:
+			return matchRegex(key, value, true, false)
 		case MatchValue:
 			return rel.CompareString(value, key), nil, nil
 		case MatchCount:
@@ -120,7 +124,7 @@ func testString(comparator Comparator, match Match, rel Relational, value, key s
 			lhsNum := numericValue(value)
 			rhsNum := numericValue(key)
 			return RelEqual.CompareNumericValue(lhsNum, rhsNum), nil, nil
-		case MatchMatches:
+		case MatchMatches, MatchRegex:
 			return false, nil, ErrComparatorMatchUnsupported
 		case MatchValue:
 			lhsNum := numericValue(value)
@@ -141,6 +145,8 @@ func testString(comparator Comparator, match Match, rel Relational, value, key s
 			return value == key, nil, nil
 		case MatchMatches:
 			return matchOctet(key, value, true)
+		case MatchRegex:
+			return matchRegex(key, value, true, true)
 		case MatchValue:
 			value = toLowerASCII(value)
 			key = toLowerASCII(key)
@@ -158,6 +164,8 @@ func testString(comparator Comparator, match Match, rel Relational, value, key s
 			return strings.EqualFold(value, key), nil, nil
 		case MatchMatches:
 			return matchUnicode(key, value, true)
+		case MatchRegex:
+			return matchRegex(key, value, false, true)
 		case MatchValue:
 			value = toLowerASCII(value)
 			key = toLowerASCII(key)
@@ -184,7 +192,7 @@ func splitSubAddress(localPart, sep string) (user, detail string, hasDetail bool
 	return localPart[:idx], localPart[idx+1:], true
 }
 
-func testAddress(d *RuntimeData, matcher matcherTest, part AddressPart, address string) (bool, error) {
+func testAddress(d *RuntimeData, matcher MatcherTest, part AddressPart, address string) (bool, error) {
 	if address == "<>" {
 		address = ""
 	}

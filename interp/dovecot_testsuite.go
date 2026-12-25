@@ -353,9 +353,10 @@ func (t TestDovecotCompile) Check(_ context.Context, d *RuntimeData) (bool, erro
 		return false, nil
 	}
 
-	script, err := LoadScript(cmds, &Options{
-		MaxRedirects: d.Script.opts.MaxRedirects,
-	})
+	// same limits as the test script itself, minus the test harness hook
+	opts := *d.Script.opts
+	opts.T = nil
+	script, err := LoadScript(cmds, &opts)
 	if err != nil {
 		d.Script.opts.T.Log("LoadScript failed:", err)
 		return false, nil
@@ -394,7 +395,7 @@ func (t TestDovecotRun) Check(ctx context.Context, d *RuntimeData) (bool, error)
 }
 
 type TestDovecotTestError struct {
-	matcherTest
+	MatcherTest
 }
 
 func (t TestDovecotTestError) Check(_ context.Context, _ *RuntimeData) (bool, error) {
@@ -405,7 +406,7 @@ func (t TestDovecotTestError) Check(_ context.Context, _ *RuntimeData) (bool, er
 }
 
 type TestDovecotResultAction struct {
-	matcherTest
+	MatcherTest
 	Index *int
 }
 
@@ -433,7 +434,7 @@ func (t TestDovecotResultAction) Check(_ context.Context, d *RuntimeData) (bool,
 		}
 		action := d.AppliedActions[idx]
 
-		ok, err := t.matcherTest.tryMatch(d, action.testActionName())
+		ok, err := t.MatcherTest.tryMatch(d, action.testActionName())
 		if err != nil {
 			return false, err
 		}
@@ -443,7 +444,7 @@ func (t TestDovecotResultAction) Check(_ context.Context, d *RuntimeData) (bool,
 	}
 
 	for _, action := range d.AppliedActions {
-		ok, err := t.matcherTest.tryMatch(d, action.testActionName())
+		ok, err := t.MatcherTest.tryMatch(d, action.testActionName())
 		if err != nil {
 			return false, err
 		}

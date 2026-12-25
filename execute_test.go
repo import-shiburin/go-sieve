@@ -200,6 +200,47 @@ fileinto :copy "test";
 	}
 }
 
+func TestRegex(t *testing.T) {
+	// a match group feeds fileinto; \S must survive the case-insensitive default comparator
+	testExecute(t, `require ["fileinto", "regex", "variables"];
+if header :regex "subject" "^I have a (\\S+) for" { fileinto "${1}"; }
+`, eml,
+		[]interp.AppliedAction{
+			interp.ActionFileInto{Mailbox: "present"},
+		})
+	testExecute(t, `require ["fileinto", "regex"];
+if address :regex :domain "from" "DESERT\\.EXAMPLE\\.ORG$" { fileinto "desert"; }
+`, eml,
+		[]interp.AppliedAction{
+			interp.ActionFileInto{Mailbox: "desert"},
+		})
+	testExecute(t, `require ["fileinto", "regex"];
+if header :regex :comparator "i;octet" "subject" "^i have" { fileinto "folded"; }
+`, eml,
+		[]interp.AppliedAction{
+			interp.ActionKeep{Implicit: true},
+		})
+	if _, err := Load(strings.NewReader(`if header :regex "subject" "x" { discard; }
+`), DefaultOptions()); err == nil {
+		t.Fatal("expected error when using :regex without require")
+	}
+}
+
+func TestMatchKeysSurviveBinaryReload(t *testing.T) {
+	testExecute(t, `require ["fileinto", "envelope", "variables"];
+if header :contains "subject" "present" { fileinto "header"; }
+if address :is :domain "from" "desert.example.org" { fileinto "address"; }
+if envelope :is "from" "from@test.com" { fileinto "envelope"; }
+if string :is "a" "a" { fileinto "string"; }
+`, eml,
+		[]interp.AppliedAction{
+			interp.ActionFileInto{Mailbox: "header"},
+			interp.ActionFileInto{Mailbox: "address"},
+			interp.ActionFileInto{Mailbox: "envelope"},
+			interp.ActionFileInto{Mailbox: "string"},
+		})
+}
+
 func TestFlags(t *testing.T) {
 	t.Run("flag2 flag3", func(t *testing.T) {
 		testExecute(t, `require ["fileinto", "imap4flags"];

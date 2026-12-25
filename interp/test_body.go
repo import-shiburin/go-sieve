@@ -41,7 +41,7 @@ func (r asciiLowerByteReader) Read(p []byte) (int, error) {
 func testReader(comparator Comparator, match Match, valueReader io.Reader, key string) (bool, error) {
 	if comparator == ComparatorASCIINumeric {
 		switch match {
-		case MatchContains, MatchMatches:
+		case MatchContains, MatchMatches, MatchRegex:
 			return false, ErrComparatorMatchUnsupported
 		case MatchIs:
 			lhsNum, err := numericValueReader(valueReader)
@@ -62,6 +62,13 @@ func testReader(comparator Comparator, match Match, valueReader io.Reader, key s
 		octet    = comparator.IsOctet()
 		caseFold = comparator.IsCaseMap()
 	)
+	if match == MatchRegex {
+		m, err := compileRegex(key, octet, caseFold)
+		if err != nil {
+			return false, err
+		}
+		return m.MatchReader(valueReader)
+	}
 	switch match {
 	case MatchContains:
 		regex = regexp.QuoteMeta(key)

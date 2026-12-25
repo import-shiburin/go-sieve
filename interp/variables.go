@@ -91,7 +91,7 @@ func (c CmdSet) Execute(_ context.Context, d *RuntimeData) error {
 }
 
 type TestString struct {
-	matcherTest
+	MatcherTest
 
 	Source []string
 }
@@ -108,7 +108,7 @@ func (t TestString) Check(_ context.Context, d *RuntimeData) (bool, error) {
 			continue
 		}
 
-		ok, err := t.matcherTest.tryMatch(d, source)
+		ok, err := t.MatcherTest.tryMatch(d, source)
 		if err != nil {
 			return false, err
 		}

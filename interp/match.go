@@ -168,6 +168,25 @@ func compileMatcherRegex(regex string, octet bool) (CompiledMatcher, error) {
 	return res, nil
 }
 
+// compileRegex compiles a :regex key. The extension uses POSIX extended
+// regular expressions searched anywhere in the value; case-insensitive
+// comparators fold case with the (?i) flag, since lowercasing the pattern
+// would turn escapes like \S into \s.
+func compileRegex(regex string, octet, caseFold bool) (CompiledMatcher, error) {
+	if caseFold {
+		regex = "(?i)" + regex
+	}
+	return compileMatcherRegex(regex, octet)
+}
+
+func matchRegex(regex, value string, octet, caseFold bool) (bool, []string, error) {
+	m, err := compileRegex(regex, octet, caseFold)
+	if err != nil {
+		return false, nil, err
+	}
+	return m.Match(value)
+}
+
 func matchOctet(pattern, value string, caseFold bool) (bool, []string, error) {
 	regex, err := binaryregexp.Compile(patternToRegex(pattern, caseFold))
 	if err != nil {
